@@ -30,3 +30,7 @@ results/*
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
+
+# YOLO temporary outputs
+runs/
+bus.jpg
