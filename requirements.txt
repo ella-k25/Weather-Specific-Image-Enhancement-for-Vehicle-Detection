@@ -1,1 +1,2 @@
 ultralytics==8.4.215
+gdown==6.5.2
