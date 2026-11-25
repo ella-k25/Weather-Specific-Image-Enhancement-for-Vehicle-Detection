@@ -101,7 +101,7 @@ def matting_laplacian(image, epsilon=1e-7):
 
 def refine_transmission(image, transmission, max_refine_dim = 320, lambd = 1e-4, tolerance=1e-5, iter=100):
 
-    """
+    """ old implementation
     original_height, original_width = transmission.shape
 
     # reduce image size to control memory use
@@ -215,3 +215,78 @@ def enhance_with_DCP(image):
     result = cv2.cvtColor(corrected, cv2.COLOR_LAB2BGR)
 
     return result
+
+"""
+applies lime to a directory of images
+
+use:
+    python src/fog_enhancement.py \
+        --input {directory path here (ex: data/yolo/exdark/images/test)} \
+        --output {directory path here (ex: data/enhancement_results/exdark/dcp)}
+"""
+def process_images(input_dir, output_dir):
+    input_dir = Path(input_dir)
+    output_dir = Path(output_dir)
+
+    if not input_dir.exists() or not input_dir.is_dir():
+        raise ValueError(f"{input_dir} not valid input directory")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    processed = 0
+    failed = 0
+
+    image_extensions = {".jpg", ".jpeg", ".png"}
+    image_files = [
+        p for p in input_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in image_extensions
+    ]
+
+    image_files.sort()
+
+    for path in image_files:
+        image = cv2.imread(str(path))
+
+        if image is None:
+            print(f"unreadable file: {path}")
+            failed += 1
+            continue
+
+        enhanced_image = enhance_with_DCP(image)
+
+        r_path = path.relative_to(input_dir)
+        output_path = output_dir / r_path
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        success = cv2.imwrite(str(output_path), enhanced_image)
+        
+        if success:
+            processed += 1
+        else: 
+            print(f"{output_path} failed to save")
+            failed += 1
+
+    print("\n DCP complete...")
+    print(f"{processed} images processed")
+    print(f"{failed} images failed to be processed")
+    
+
+def main():
+    parser = argparse.ArgumentParser(description="DCP image enhancement")
+
+    parser.add_argument(
+        "--input",
+        required=True,
+        help="Input image directory"
+    )
+    parser.add_argument(
+        "--output",
+        required=True,
+        help="Output image directory"
+    )
+    args = parser.parse_args()
+    process_images(args.input, args.output)
+
+if __name__ == "__main__":
+    main()
+
