@@ -7,7 +7,10 @@ import cv2
 from ultralytics import YOLO
 
 # COCO class IDs: car, motorcycle, bus, truck
-VEHICLE_CLASSES = [2, 3, 5, 7]
+#VEHICLE_CLASSES = [2, 3, 5, 7]
+# car = 2, motorcycle = 3, bus = 5
+VEHICLE_CLASSES = [2, 3, 5]
+
 
 
 def run_detection(input_path, output_dir):
