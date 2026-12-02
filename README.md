@@ -70,7 +70,3 @@ The repository will contain:
 - `src/` — Python scripts for enhancement and detection
 - `results/` — Detection outputs and evaluation results
 - `notebooks/` — Experimental notebooks
-
-## Project Status
-
-Development in progress.
