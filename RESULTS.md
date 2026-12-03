@@ -34,7 +34,10 @@ Overall, condition-specific enhancement helped in the fog experiment, but
 the current LIME implementation and settings did not improve low-light
 detection overall. Follow-up analysis found that some LIME detections fell
 below the confidence threshold, and a small validation sample showed worse
-recall with stronger brightening. The detailed results and limitations follow below.
+recall with stronger brightening. A full gamma sweep on the validation split
+confirmed this: the weakest setting (gamma 0.1) only matched no enhancement,
+so no LIME setting we tried meaningfully improved on the baseline or CLAHE.
+The detailed results and limitations follow below.
 
 ## Fog: RTTS test split
 
@@ -266,6 +269,57 @@ detection. It does not show whether a less aggressive setting would help, or
 why the differences occur. This small, deliberately stratified sample is not
 representative of the full validation split, and its values should not be
 compared directly to the test-set results.
+
+### Full validation gamma sweep
+
+To check whether a weaker LIME setting would help, we ran LIME on the full
+ExDark validation split (1,799 images, 1,319
+labeled vehicles) with six gamma values. In our LIME code a higher gamma means
+stronger brightening.
+
+| Method | Precision | Recall | mAP50 | mAP50-95 |
+| --- | ---: | ---: | ---: | ---: |
+| No enhancement | 0.6664 | 0.6315 | 0.6771 | 0.3850 |
+| LIME, gamma 0.1 | 0.6691 | 0.6270 | 0.6779 | 0.3868 |
+| LIME, gamma 0.2 | 0.6774 | 0.6240 | 0.6728 | 0.3842 |
+| LIME, gamma 0.3 | 0.6706 | 0.6096 | 0.6635 | 0.3766 |
+| LIME, gamma 0.5 (default) | 0.6759 | 0.5550 | 0.6122 | 0.3452 |
+| LIME, gamma 0.7 | 0.7029 | 0.4359 | 0.5082 | 0.2796 |
+| LIME, gamma 0.9 | 0.6861 | 0.2138 | 0.2968 | 0.1537 |
+
+mAP50 and recall drop steadily as gamma increases. The best setting,
+gamma 0.1, barely changes the image and is within 0.001 mAP50 of no
+enhancement. We then ran gamma 0.1 once on the ExDark test split (the
+other rows are the test results from above):
+
+| Method (ExDark test) | Precision | Recall | mAP50 | mAP50-95 |
+| --- | ---: | ---: | ---: | ---: |
+| No enhancement | 0.6888 | 0.5962 | 0.6499 | 0.3687 |
+| CLAHE | 0.6946 | 0.6075 | 0.6575 | 0.3735 |
+| LIME, gamma 0.5 (default) | 0.7027 | 0.5155 | 0.5960 | 0.3328 |
+| LIME, gamma 0.1 (tuned) | 0.6908 | 0.5985 | 0.6541 | 0.3717 |
+
+Tuned LIME lands between no enhancement and CLAHE, and all three are within
+about one mAP50 point of each other. So the default LIME result was not just a
+bad parameter choice: within this range, brightening more hurt detection, and
+brightening less only brought LIME back to roughly no enhancement.
+
+We also swept CLAHE's clip limit (1.0 to 4.0) on both validation splits. Every
+setting was within about one mAP50 point of the default 2.0 (RTTS 0.664 to
+0.675, ExDark 0.672 to 0.685), so the CLAHE results above use the default.
+
+**Noise level.** Rerunning the same evaluation on a different machine changed
+mAP50 by up to about 0.001, and the validation and test splits ranked
+DCP and CLAHE on fog differently by under one point (validation 0.675 vs
+0.673, test 0.679 vs 0.673). We treat mAP50 differences under about one
+point as ties.
+
+To reproduce, run on the validation split for each setting, for example:
+
+```bash
+python src/evaluate.py --data data/yolo/exdark.yaml --split val --enhance lime --param gamma=0.1
+python src/evaluate.py --data data/yolo/rtts.yaml --split val --enhance clahe --param clip_limit=3.0
+```
 
 ### Reproducing the investigation
 

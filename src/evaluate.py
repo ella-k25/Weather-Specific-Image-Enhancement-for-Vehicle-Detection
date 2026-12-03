@@ -150,7 +150,8 @@ def save(name, args, stats, detections, out_dir):
 
     # one row per run name, rerunning replaces it
     row = {"name": name, "dataset": Path(args.data).stem, "split": args.split,
-           "enhance": args.enhance, "model": Path(args.model).name, "conf": args.conf,
+           "enhance": args.enhance, "params": " ".join(args.param),
+           "model": Path(args.model).name, "conf": args.conf,
            **{k: round(v, 4) if isinstance(v, float) else v for k, v in stats.items()}}
     summary = out_dir / "summary.csv"
     rows = list(csv.DictReader(open(summary))) if summary.exists() else []
@@ -166,6 +167,8 @@ def main():
     parser.add_argument("--data", required=True, help="dataset yaml, e.g. data/yolo/rtts.yaml")
     parser.add_argument("--split", default="val", choices=["train", "val", "test"])
     parser.add_argument("--enhance", default="none", choices=list(METHODS))
+    parser.add_argument("--param", action="append", default=[], metavar="KEY=VALUE",
+                        help="setting for the enhancement, e.g. --param gamma=0.7")
     parser.add_argument("--model", default="yolov8n.pt")
     parser.add_argument("--conf", default=0.25, type=float,
                         help="confidence threshold for precision/recall")
@@ -175,12 +178,20 @@ def main():
     parser.add_argument("--out", default="results", type=Path)
     args = parser.parse_args()
 
-    name = args.name or f"{Path(args.data).stem}_{args.split}_{args.enhance}"
+    # "gamma=0.7" -> {"gamma": 0.7}
+    params = {}
+    for p in args.param:
+        key, _, value = p.partition("=")
+        params[key] = float(value) if "." in value else int(value)
+    enhance = lambda img: METHODS[args.enhance](img, **params)
+
+    name = args.name or "_".join([Path(args.data).stem, args.split, args.enhance]
+                                 + [p.replace("=", "") for p in args.param])
     items = load_split(args.data, args.split)
     print(f"{name}: {len(items)} images")
 
     model = YOLO(args.model)
-    stats, detections = evaluate(items, model, METHODS[args.enhance],
+    stats, detections = evaluate(items, model, enhance,
                                  args.conf, args.imgsz, args.device)
     save(name, args, stats, detections, args.out)
 
