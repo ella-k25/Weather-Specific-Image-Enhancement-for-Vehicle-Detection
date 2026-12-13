@@ -6,28 +6,28 @@ use them with --enhance <name>.
 """
 
 
-def none(img):
+def none(img, **params):
     # baseline, no change
     return img
 
 
-def clahe(img):
+def clahe(img, **params):
     # common enhancement, same for fog and low light
     from clahe_enhancement import enhance_with_clahe
-    return enhance_with_clahe(img)
+    return enhance_with_clahe(img, **params)
 
 
-def dcp(img):
+def dcp(img, **params):
     # fog, dark channel prior
     # imported here so the other methods still work if its deps are missing
     from fog_enhancement import enhance_with_DCP
-    return enhance_with_DCP(img)
+    return enhance_with_DCP(img, **params)
 
 
-def lime(img):
+def lime(img, **params):
     # low light
     from low_light_enhancement import enhance_with_lime
-    return enhance_with_lime(img)
+    return enhance_with_lime(img, **params)
 
 
 METHODS = {

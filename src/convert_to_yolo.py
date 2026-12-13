@@ -199,8 +199,10 @@ def main():
     parser.add_argument("--val-frac", default=0.2, type=float,
                         help="fraction of RTTS used for tuning (default 0.2)")
     parser.add_argument("--seed", default=455, type=int)
-    parser.add_argument("--keep-empty", action="store_true",
-                        help="also keep images with no vehicle boxes")
+    # on by default so results match RESULTS.md
+    parser.add_argument("--keep-empty", action=argparse.BooleanOptionalAction, default=True,
+                        help="keep images with no vehicle boxes (default on, "
+                             "--no-keep-empty to drop them)")
     parser.add_argument("--skip-difficult", action="store_true",
                         help="drop RTTS boxes marked difficult")
     args = parser.parse_args()
