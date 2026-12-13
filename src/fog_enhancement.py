@@ -35,60 +35,6 @@ def estimate_transmission(image, atmospheric_light, omega=0.95):
 
     return transmission
 
-def matting_laplacian(image, epsilon=1e-7):
-
-    height, width, channels = image.shape
-    window_size = 3
-    window_area = window_size * window_size
-
-    rows = []
-    cols = []
-    values = []
-
-    identity = np.eye(window_area)
-
-    for y in range(height - window_size + 1):
-        for x in range(width - window_size + 1):
-
-            # Extract a 3x3 color window
-            window = image[y:y + window_size, x:x + window_size].reshape(window_area, channels)
-
-            # Mean color
-            mean = np.mean(window, axis=0)
-
-            # Center the colors
-            centered = window - mean
-
-            # Color covariance
-            covariance = (centered.T @ centered) / window_area
-
-            # Regularize covariance
-            covariance += (epsilon / window_area) * np.eye(channels)
-
-            # Inverse covariance
-            inverse_covariance = np.linalg.inv(covariance)
-
-            # Local matting Laplacian
-            local_matrix = identity - (1.0 / window_area) * (1.0 + centered @ inverse_covariance @ centered.T)
-
-            # Convert window coordinates to image indices
-            local_y, local_x = np.mgrid[y:y + window_size, x:x + window_size]
-
-            indices = (local_y * width + local_x).reshape(-1)
-
-            # Store sparse matrix entries
-            rows.extend(np.repeat(indices, window_area))
-
-            cols.extend(np.tile(indices, window_area))
-
-            values.extend(local_matrix.reshape(-1))
-
-    # Assemble sparse Laplacian
-    laplacian = coo_matrix((np.asarray(values, dtype=np.float64),
-                            (np.asarray(rows, dtype=np.int32), np.asarray(cols, dtype=np.int32))),
-                            shape=(height * width, height * width)).tocsr()
-    return laplacian
-
 def refine_transmission(image, transmission):
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -105,9 +51,7 @@ def refine_transmission(image, transmission):
 def recover_image(image, atmospheric_light, transmission, t_min = 0.2):
 
     transmission = np.maximum(transmission, t_min)
-
     atmospheric_light = atmospheric_light.reshape(1, 1, 3)
-
     transmission = transmission[:, :, np.newaxis]
 
     recovered = (image - atmospheric_light) / transmission + atmospheric_light
