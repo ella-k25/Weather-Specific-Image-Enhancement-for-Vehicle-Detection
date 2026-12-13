@@ -2,9 +2,7 @@ import cv2
 import numpy as np
 import argparse
 from pathlib import Path
-from scipy.sparse import coo_matrix, eye
-from scipy.sparse.linalg import cg, LinearOperator
-
+from scipy.sparse import coo_matrix
 
 def dark_channel(image, patch_size = 15):
 
@@ -25,14 +23,6 @@ def estimate_atmospheric_light(image, dark):
     indices = np.argpartition(dark_flat, -num_pixels)[-num_pixels:]
     image_flat = image.reshape(-1, 3)
 
-    """
-    # Select the brightest original image pixel
-    # from the candidate dark-channel pixels
-    brightness = np.sum(image_flat[indices], axis=1)
-
-    brightest_index = indices[np.argmax(brightness)]
-    atmospheric_light = image_flat[brightest_index]
-    """
     atmospheric_light = np.mean(image_flat[indices], axis=0)
 
     return atmospheric_light
@@ -99,66 +89,7 @@ def matting_laplacian(image, epsilon=1e-7):
                             shape=(height * width, height * width)).tocsr()
     return laplacian
 
-def refine_transmission(image, transmission, max_refine_dim = 320, lambd = 1e-4, tolerance=1e-5, iter=100):
-
-    """ old implementation
-    original_height, original_width = transmission.shape
-
-    # reduce image size to control memory use
-    if max_refine_dim is not None:
-        scale = min(1.0, max_refine_dim / max(original_height, original_width))
-    else:
-        scale = 1.0
-
-    if scale < 1.0:
-        new_width = max(3, int(original_width * scale))
-
-        new_height = max(3, int(original_height * scale))
-
-        small_image = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
-
-        small_transmission = cv2.resize(transmission, (new_width, new_height), interpolation=cv2.INTER_AREA)
-    else:
-        small_image = image
-        small_transmission = transmission
-
-    height, width = small_transmission.shape
-
-    # Flatten initial transmission
-    t_initial = small_transmission.reshape(-1).astype(np.float64)
-
-    # Construct matting Laplacian
-    laplacian = matting_laplacian(small_image.astype(np.float64))
-    pixel_count = height * width
-
-    
-    # (L + lambda * I)t = lambda * t_initial
-    system = (laplacian + lambd * eye(pixel_count, format="csr"))
-    right_hand_side = (lambd * t_initial)
-
-    # Diagonal preconditioner for conjugate gradient
-    diagonal = system.diagonal()
-    diagonal = np.maximum(diagonal, 1e-12)
-
-    preconditioner = LinearOperator(system.shape, matvec=lambda x: x / diagonal)
-
-    # Solve sparse linear system
-    refined, info = cg(system, right_hand_side, M=preconditioner, rtol=tolerance, atol=0.0, maxiter=iter)
-
-    if info < 0:
-        raise RuntimeError("Conjugate gradient encountered an error")
-
-    if info > 0:
-        print("Warning: soft matting solver reached maximum iterations. Info:", info)
-
-    refined = refined.reshape(height, width)
-
-    # Resize transmission back to original dimensions
-    if scale < 1.0:
-        refined = cv2.resize(refined.astype(np.float32), (original_width, original_height), interpolation=cv2.INTER_LINEAR)
-
-    refined = np.clip(refined, 0.0, 1.0)
-    """
+def refine_transmission(image, transmission):
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     gray = gray.astype(np.float32) / 255.0
@@ -207,7 +138,7 @@ def enhance_with_DCP(image):
     # Convert to uint8
     recovered = np.clip(recovered * 255.0, 0, 255).astype(np.uint8)
 
-    #correct color
+    # Correct color
     lab = cv2.cvtColor(recovered, cv2.COLOR_BGR2LAB)
     l, a, b = cv2.split(lab)
     a = cv2.add(a, 3)
@@ -217,7 +148,7 @@ def enhance_with_DCP(image):
     return result
 
 """
-applies lime to a directory of images
+applies dcp to a directory of images
 
 use:
     python src/fog_enhancement.py \

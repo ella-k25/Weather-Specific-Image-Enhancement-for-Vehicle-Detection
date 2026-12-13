@@ -12,27 +12,27 @@ def refine_illum(illumination, epsilon = 1e-3, alpha =0.02, iterations=10, toler
     original = illumination.copy()
     height, width = illumination.shape
 
-    # get gradients
+    # Get gradients
     grad_h = np.diff(original, axis=1)
     grad_v = np.diff(original, axis=0)
 
-    # apply gaussian
+    # Apply gaussian
     smooth_h = cv2.GaussianBlur(grad_h, (0, 0), sigma)
     smooth_v = cv2.GaussianBlur(grad_v, (0, 0), sigma)
     
-    # filter neighbors
+    # Filter neighbors
     ones_h = np.ones_like(grad_h, dtype=np.float32)
     ones_v = np.ones_like(grad_v, dtype=np.float32)
 
-    #normalize
+    # Normalize
     normalize_h = cv2.GaussianBlur(ones_h,(0, 0), sigma)
     normalize_v = cv2.GaussianBlur(ones_v, (0, 0), sigma)
     
-    # calculate weights
+    # Calculate weights
     weight_h = normalize_h / (np.abs(smooth_h) + epsilon)
     weight_v = normalize_v / (np.abs(smooth_v) + epsilon)
 
-    # calculate refinement coefficients
+    # Calculate refinement coefficients
     coeff_h = weight_h / (np.abs(grad_h) + epsilon)
     coeff_v = weight_v / (np.abs(grad_v) + epsilon)
 
@@ -118,7 +118,7 @@ def enhance_with_lime(image, gamma=0.5):
     # Enhance image
     enhanced = (image_float / adjusted_illum[:, :, np.newaxis])
 
-    #convert back
+    # Convert back
     enhanced = np.clip(enhanced, 0.0, 1.0)
     enhanced = (enhanced * 255).astype(np.uint8)
 
